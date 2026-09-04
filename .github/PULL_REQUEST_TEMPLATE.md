@@ -22,6 +22,8 @@
 
 - [ ] Checked for duplicate pull requests and issues.
 - [ ] Branch is up to date with the latest `main`.
-- [ ] `terraform fmt -check -recursive` passes, and the examples `validate`, `tflint`, and `trivy` clean.
-- [ ] PSScriptAnalyzer and the Pester tests pass.
+- [ ] `shellcheck -S warning` passes on every changed shell script.
+- [ ] Re-running the changed provisioner is still a no-op that exits zero.
+- [ ] `./bootstrap.sh verify` runs clean on a provisioned machine.
+- [ ] Any new toolchain entry is reflected in every provisioner, not just one.
 - [ ] Updated the relevant documentation.

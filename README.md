@@ -1,14 +1,3 @@
-<!--
-  This is the template for every Libre DevOps Terraform module. When you create a module from it:
-    - replace the title, tagline, and the CI workflow / repo name in the badge URLs
-    - replace the resources in main.tf, and the variables, outputs, and examples to match
-    - run `just docs` (or Sort-LdoTerraform.ps1) to regenerate the section between the markers
--->
-<!--
-  Keep the title and badges OUTSIDE the centered <div>: the Terraform Registry's markdown renderer
-  does not parse markdown inside an HTML block, so a # heading or [![badge]] in the div renders as
-  literal text on the registry. Only the logo (HTML) goes in the div.
--->
 <div align="center">
   <a href="https://libredevops.org">
     <picture>
@@ -18,106 +7,138 @@
   </a>
 </div>
 
-# Terraform Module Template
+# Developer Environment
 
-A starting point for Libre DevOps Terraform modules: the standard file layout, examples, tests, and tooling.
+A single source of truth for provisioning Craig's development environment across
+several targets. One toolchain, several mechanisms for installing it.
 
-[![CI](https://github.com/libre-devops/terraform-module-template/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-module-template/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/libre-devops/terraform-module-template?sort=semver&label=release)](https://github.com/libre-devops/terraform-module-template/releases/latest)
-[![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
-[![License](https://img.shields.io/github/license/libre-devops/terraform-module-template)](./LICENSE)
+[![CI](https://github.com/libre-devops/developer-environment/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/developer-environment/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/libre-devops/developer-environment)](./LICENSE)
 
 ---
 
-## Usage
+## Provisioners
 
-```hcl
-module "this" {
-  source = "libre-devops/<module>/azurerm"
+| Mechanism | Status | Notes |
+| --- | --- | --- |
+| `bootstrap.sh` | Working | Imperative bash provisioner for Ubuntu 26.04 on WSL2. The reference definition of a correctly set up machine. |
+| Nix flake and `home-manager` | Planned | Intended long-term replacement for `bootstrap.sh` on machines where Nix can be installed. |
+| Dockerfile and `.devcontainer/` | Planned | Container image carrying the same toolchain. |
+| Ansible role | Planned | For targets managed by configuration management. |
+| Vagrant box | Undecided | WSL2 is itself the VM, so a box would have to be driven from Windows against Hyper-V. Possibly redundant. |
 
-  name     = "rg-ldo-uks-dev-01"
-  location = "uksouth"
-  tags     = { environment = "dev" }
-}
+Where more than one mechanism exists they must converge on the same toolchain.
+`bootstrap.sh` stays useful on locked down corporate builds where Nix cannot be
+installed, so plan for the two to coexist rather than replacing one with the other.
+
+## Quick start
+
+Clone into the WSL filesystem and run the provisioner:
+
+```bash
+git clone https://github.com/libre-devops/developer-environment.git ~/src/developer-environment
+cd ~/src/developer-environment
+./bootstrap.sh
 ```
 
-## Examples
+The script is idempotent. Re-running it on a provisioned machine is a no-op that
+exits zero, so it is safe to run again after a partial failure.
 
-- [`examples/minimal`](./examples/minimal) - the smallest valid call (required inputs only).
-- [`examples/complete`](./examples/complete) - every supported input exercised.
+Run only the sections you want:
 
-## Developing
+```bash
+./bootstrap.sh --list          # show the sections without running anything
+./bootstrap.sh apt repos       # run only those two
+./bootstrap.sh verify          # acceptance check, changes nothing
+```
 
-Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
-wrap the [LibreDevOpsHelpers](https://www.powershellgallery.com/packages/LibreDevOpsHelpers)
-PowerShell module (the same engine the `libre-devops/terraform-azure` action runs in CI). Install
-just with `brew install just`, or `uv tool add rust-just` then `uv run just <recipe>`.
+Sections run in this order: `proxy`, `apt`, `repos`, `bins`, `lang`, `venv`,
+`brew`, `psmodules`, `shell`, `git`, `ssh`, `verify`.
 
-Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update LibreDevOpsHelpers from
-PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
-`just plan`, `just apply`, `just destroy`, `just e2e`, `just test`, and `just docs` (the
-plan/apply/destroy recipes mirror the action, including the storage firewall dance; `just e2e`
-applies an example then always destroys it, defaulting to `minimal`, so nothing is left running).
-Releasing is also `just`:
-`just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
-Terraform Registry picks up the tag.
+Most sections need `sudo`. On a machine without passwordless sudo, run the
+script from an interactive terminal so it can prompt.
 
-## Security scan exceptions
+`verify` exits non-zero if anything is missing, so a full run on an incomplete
+machine exits non-zero too. That is deliberate, so the acceptance test can
+actually gate.
 
-This module is scanned with [Trivy](https://github.com/aquasecurity/trivy); HIGH and CRITICAL
-findings fail the build. Any waiver is a deliberate, reviewed decision, never a way to quiet a
-finding that should be fixed. Waivers live in [`.trivyignore.yaml`](./.trivyignore.yaml) (the
-machine-applied source of truth, passed to Trivy with `--ignorefile`) and are mirrored in the table
-below so the reason is auditable.
+## Configuration
 
-| Trivy ID | Resource | Finding | Justification |
-|----------|----------|---------|---------------|
-| _None_   |          |         |               |
+All configuration is by environment variable, so the same script works on a
+personal machine and behind a corporate proxy.
 
-To add an exception: add an entry to `.trivyignore.yaml` (`id`, optional `paths` to scope it, and a
-`statement` recording why), then add a matching row here. Where the finding is out of this module's
-scope, point the justification at the Libre DevOps module that does address it (for example the
-private-endpoint module). Both the file and this table are reviewed in the pull request.
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PROXY` | empty | Corporate proxy, for example `http://127.0.0.1:3128`. Written to apt config and `/etc/environment`. Leave empty on a personal machine. |
+| `CORP_CA` | empty | Path to a corporate root CA to add to the system trust store. |
+| `REPO_SUITE` | `noble` | Suite to request from third-party apt repos. Vendors lag a new LTS, so 26.04 borrows `noble`. Set to `auto` once they publish `resolute`. |
+| `INSTALL_BREW` | `true` | Install Homebrew and its formulae. |
+| `VENV_PYTHON` | `3.12` | Python version for the shared developer virtualenv. |
 
-## Reference
+Example, on the corporate Windows build:
 
-The Requirements, Providers, Inputs, Outputs, and Resources below are generated by `terraform-docs`.
+```bash
+PROXY="http://127.0.0.1:3128" CORP_CA="/mnt/c/certs/corp-root.crt" ./bootstrap.sh
+```
 
-<!-- BEGIN_TF_DOCS -->
-## Requirements
+## What gets installed
 
-| Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+The canonical list lives in [CLAUDE.md](./CLAUDE.md). In outline:
 
-## Providers
+- Base tooling from the Ubuntu archive: build-essential, git, gnupg2, podman,
+  neovim, jq, texlive, pandoc and the usual network and diagnostic utilities.
+- Vendor apt repositories for `azure-cli`, `powershell`, `gh`, `dotnet-sdk`,
+  `pdk`, `cloudflared` and `trivy`.
+- Standalone release binaries for `yq` (mikefarah), `tenv`, `glab`, `keybase`,
+  `starship`, `uv`, `conftest`, `terraform-docs`, `just` and `shellcheck`.
+- Toolchain managers: `goenv`, `nvm`, `sdkman`.
+- PowerShell modules at user scope: Az, Microsoft.Graph, Pester and
+  LibreDevOpsHelpers. Az and Microsoft.Graph are meta-modules pulling in dozens
+  of sub-modules each, so a cold install of either takes several minutes.
+- A shared Python virtualenv at `~/.venvs/developer`, activated by the `dev`
+  shell function.
+- Homebrew, deliberately, even though it duplicates most of the above.
 
-| Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 4.0.0, < 5.0.0 |
+`pwsh` and `az` are not optional. A target without them is not provisioned.
 
-## Modules
+## Verifying
 
-No modules.
+```bash
+./bootstrap.sh verify
+```
 
-## Resources
+This checks that every expected binary resolves, that the developer virtualenv
+exists, that the GPG secret key is present, and reports binaries that are
+installed in more than one place.
 
-| Name | Type |
-|------|------|
-| [azurerm_resource_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/resource_group) | resource |
+Smoke tests for the credentials the environment depends on:
 
-## Inputs
+```bash
+ssh -T git@github.com
+echo test | gpg --clearsign > /dev/null
+git -C ~/src/developer-environment commit --allow-empty -m 'signing test'
+```
 
-| Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
-| <a name="input_resource_groups"></a> [resource\_groups](#input\_resource\_groups) | List of resource groups to create. | <pre>list(object({<br/>    name     = string<br/>    location = string<br/>    tags     = optional(map(string), {})<br/>  }))</pre> | `[]` | no |
+## Secrets
 
-## Outputs
+No secrets belong in this repository. Real values live in
+`~/.config/shell/secrets.env` at mode 0600, sourced from `.bashrc` and never
+committed. `bootstrap.sh` creates that file as a template of commented-out
+variable names on first run. `.gitignore` covers `secrets.env`, `.env`, `*.key`,
+`*.asc` and `*.pem`.
 
-| Name | Description |
-|------|-------------|
-| <a name="output_ids"></a> [ids](#output\_ids) | Map of resource group name to its id. |
-| <a name="output_names"></a> [names](#output\_names) | Map of resource group name to its name. |
-| <a name="output_tags"></a> [tags](#output\_tags) | Map of resource group name to its tags. |
-<!-- END_TF_DOCS -->
+## Targets
+
+The primary target is Ubuntu 26.04 LTS on WSL2 on a personal Windows 11 machine.
+Anything written here should also survive a work MacBook running corporate
+security agents, and a corporate Windows build with WSL running Oracle Linux 9
+behind a CNTLM proxy. Do not assume unproxied egress or a trusted default CA
+bundle.
+
+Work inside the WSL filesystem. Repositories belong under `~/src/`. Working
+under `/mnt/c` makes git pathologically slow over the 9p bridge and introduces
+CRLF line endings that break shebangs.
+
+## Licence
+
+[MIT](./LICENSE).

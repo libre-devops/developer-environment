@@ -15,10 +15,10 @@ assignees: ''
 
 ### Versions
 
-- **terraform**:
-- **azurerm provider**:
-- **terraform-azure action (tag or sha)**:
-- **LibreDevOpsHelpers**:
+- **provisioner** (bootstrap.sh, nix, container, ansible):
+- **distribution and version** (for example Ubuntu 26.04 on WSL2):
+- **behind a proxy** (yes or no):
+- **REPO_SUITE**:
 
 ### Description
 
@@ -38,7 +38,7 @@ assignees: ''
 
 #### Logs
 
-<!-- Relevant run logs. The action logs structured JSON; include the trace_id if you can. -->
+<!-- Relevant output. For bootstrap.sh, the failing section and the lines around it. -->
 
 #### Additional context
 

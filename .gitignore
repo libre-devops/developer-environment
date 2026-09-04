@@ -32,3 +32,17 @@ override.tf.json
 # The examples commit their .terraform.lock.hcl (they are root configs). The module root lock is
 # not used by consumers, so ignore only that one.
 /.terraform.lock.hcl
+
+# Secrets. Never commit any of these. The real values live in
+# ~/.config/shell/secrets.env at mode 0600, outside version control.
+secrets.env
+.env
+.env.*
+!.env.example
+*.key
+*.asc
+*.pem
+*.pfx
+*.p12
+id_ed25519
+id_rsa

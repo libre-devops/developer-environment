@@ -12,3 +12,14 @@
 # Denote all files that are truly binary and should not be modified.
 *.png binary
 *.jpg binary
+
+# Shell scripts and provisioner files must stay LF regardless of checkout
+# platform. This repo is edited from Windows but executed inside WSL, and a
+# CRLF shebang line makes the interpreter unresolvable.
+*.sh text eol=lf
+*.bash text eol=lf
+justfile text eol=lf
+Dockerfile text eol=lf
+*.nix text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

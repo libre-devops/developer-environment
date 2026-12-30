@@ -242,6 +242,21 @@ installed by hand since. The same files hold what one machine keeps for
 itself and no other should get: a name added by hand is not reported there,
 and `drift` prints how many it is holding back.
 
+**A version manager on PATH is not the language.** The `lang` section clones
+goenv, and goenv holds no Go until a version is installed through it. From
+September to December 2026 a provisioned machine had no `go` at all, and
+`verify` said nothing because `go` was not a listed command. Go is now a
+`[bins]` entry: the official archive in `~/.local/go`, linked into
+`~/.local/bin`. One recent release is enough, because the `go` command fetches
+the toolchain that a project's `go.mod` names. SDKMAN is in the same state: it
+is installed and holds no candidate.
+
+**`drift` cannot see what no package manager knows.** The WSL machine had a Go
+unpacked by hand in `~/.local/go` and on no PATH, and `drift` passed. It reads
+the package managers and `~/.local/bin`, and nothing else. When a tool arrives
+as an archive, its recipe links the command into `~/.local/bin` so that both
+checks see it.
+
 **Three standalone binaries are really .deb files** (tenv, glab, keybase), so
 apt reports them as manual packages. `known apt` includes the `[bins]` names
 for that reason.

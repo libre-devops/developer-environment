@@ -778,6 +778,46 @@ bin_ldo_go() {
   fi
 }
 
+# Go, as the official archive in ~/.local/go, with go and gofmt linked into
+# ~/.local/bin. Any recent release will do, because the go command fetches the
+# toolchain that a project's go.mod names. The archive is some 70 MB and
+# unpacks to four times that, so it is staged beside its target and not in
+# /tmp, which is memory on many machines. A Go that is already unpacked there
+# is only linked.
+bin_go() {
+  local root="$HOME/.local/go" list v f sum stage
+  if [ ! -x "$root/bin/go" ]; then
+    list="$(fetch 'https://go.dev/dl/?mode=json' || true)"
+    v="$(jq -r '.[0].version // empty' <<<"$list" 2>/dev/null || true)"
+    f="${v}.linux-${ARCH_DEB}.tar.gz"
+    sum="$(jq -r --arg f "$f" '.[0].files[] | select(.filename == $f) | .sha256' \
+      <<<"$list" 2>/dev/null || true)"
+    if [ -z "$v" ] || [ -z "$sum" ]; then
+      warn "could not read the newest Go release from go.dev (is jq installed?)"
+      return 0
+    fi
+
+    mkdir -p "$HOME/.local"
+    stage="$(mktemp -d "$HOME/.local/go-stage.XXXXXX")"
+    if ! fetch -o "$stage/$f" "https://go.dev/dl/$f"; then
+      warn "could not download ${f}"
+    elif ! printf '%s  %s\n' "$sum" "$stage/$f" | sha256sum -c --status; then
+      warn "${f} does not match the checksum go.dev publishes; nothing was installed"
+    elif ! tar -xzf "$stage/$f" -C "$stage"; then
+      warn "could not unpack ${f}"
+    else
+      rm -rf "$root"
+      mv "$stage/go" "$root" || warn "could not move Go into ${root}"
+    fi
+    rm -rf "$stage"
+  fi
+
+  if [ -x "$root/bin/go" ]; then
+    ln -sfn "$root/bin/go" "$LOCAL_BIN/go"
+    ln -sfn "$root/bin/gofmt" "$LOCAL_BIN/gofmt"
+  fi
+}
+
 # run_recipes <manifest section>
 run_recipes() {
   local b fn names

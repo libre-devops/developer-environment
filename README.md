@@ -94,6 +94,10 @@ operating system came with, in those same files, so the installer's own
 packages and snaps are never reported. `drift` ends by saying how many things
 the machine keeps for itself.
 
+`drift` sees those sources and no others. A tool unpacked by hand somewhere
+else, outside a package manager and outside `~/.local/bin`, is invisible to
+it. Link such a tool into `~/.local/bin` and `drift` will name it.
+
 ## A private overlay
 
 The manifest here is the shared toolchain. Whatever is yours alone goes in an

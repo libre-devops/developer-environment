@@ -1468,25 +1468,42 @@ section_verify() {
 section_drift() {
   log "Drift: on this machine, missing from the manifest"
 
-  local s extra e total=0
+  local s unknown extra e total=0 own=0
   for s in "${SOURCES[@]}"; do
-    extra="$(LC_ALL=C comm -23 \
+    # Installed, in no manifest and not ignored.
+    unknown="$(LC_ALL=C comm -23 \
         <(installed "$s" 2>/dev/null | sorted) \
-        <({ known "$s"; cat "$(baseline_file "$s")" 2>/dev/null || true; } | sorted) \
+        <(known "$s" | sorted) \
       | ignore_filter "$s")" || true
+    [ -n "$unknown" ] || continue
+
+    # Of those, what this machine holds as its own is not drift: what the
+    # operating system came with, and any name added to the file by hand.
+    extra="$(LC_ALL=C comm -23 \
+        <(printf '%s\n' "$unknown") \
+        <(cat "$(baseline_file "$s")" 2>/dev/null | sorted))" || true
+    own=$((own + $(printf '%s\n' "$unknown" | grep -c .)))
     [ -n "$extra" ] || continue
+    own=$((own - $(printf '%s\n' "$extra" | grep -c .)))
+
     while IFS= read -r e; do
       printf '  \033[0;33munlisted\033[0m %-14s %s\n' "$s" "$e"
       total=$((total + 1))
     done <<<"$extra"
   done
 
+  # Say so every time, so that what a machine keeps for itself is never
+  # forgotten.
+  if [ "$own" -gt 0 ]; then
+    skip "${own} more belong to this machine alone: ${STATE_DIR}"
+  fi
+
   if [ "$total" = "0" ]; then
     log "Nothing unlisted."
     return 0
   fi
 
-  warn "${total} installed but not listed. For each: add it to manifest.ini (this repository's, or the overlay's if it is yours alone), give it an [ignore] line with the reason, or remove it from the machine."
+  warn "${total} installed but not listed. For each: list it in a manifest.ini, give it an [ignore] line with the reason, keep it for this machine alone, or remove it. README.md says how, under Verify and drift."
   return 1
 }
 

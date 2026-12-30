@@ -238,7 +238,9 @@ priority required, important and standard, and the driver records the rest in
 `~/.local/state/developer-environment` before the first run. It skips that on a
 machine an older version of the script provisioned (the managed block in
 `.bashrc` gives it away), where the same record would hide everything
-installed by hand since.
+installed by hand since. The same files hold what one machine keeps for
+itself and no other should get: a name added by hand is not reported there,
+and `drift` prints how many it is holding back.
 
 **Three standalone binaries are really .deb files** (tenv, glab, keybase), so
 apt reports them as manual packages. `known apt` includes the `[bins]` names

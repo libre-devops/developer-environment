@@ -79,16 +79,20 @@ does not resolve, a package, tool, extension or module that is not installed.
 `drift` reads the machine and names what the manifest lacks: anything somebody
 installed by hand with apt, snap, Homebrew, uv, npm, `az extension add` or
 `Install-Module`, or dropped into `~/.local/bin`. This is how the list stays
-true. For each line it prints, do one of three things:
+true. For each line it prints, do one of four things:
 
 1. Add it to the manifest, because every machine should have it.
 2. Add an `[ignore]` line with the reason, because it is not a choice.
-3. Remove it from the machine.
+3. Keep it for this machine alone: add its name to the file for its source in
+   `~/.local/state/developer-environment`, for example `baseline-apt.txt` or
+   `baseline-brew.txt`. Other machines still report it.
+4. Remove it from the machine.
 
 For apt, `drift` looks only at packages marked as manually installed, and not
 at the base system. The first full run on a new machine also records what the
-operating system came with, in `~/.local/state/developer-environment`, so the
-installer's own packages and snaps are never reported.
+operating system came with, in those same files, so the installer's own
+packages and snaps are never reported. `drift` ends by saying how many things
+the machine keeps for itself.
 
 ## A private overlay
 

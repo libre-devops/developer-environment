@@ -4,30 +4,42 @@ Context for working in this repository. Read this before making changes.
 
 ## What this repo is
 
-A single source of truth for provisioning Craig's development environment
-across several targets. It started as one bash script and is being extended
-into multiple provisioning mechanisms that must all converge on the same
-toolchain.
+A single source of truth for provisioning the Libre DevOps development
+environment across several targets. It started as one bash script and is being
+extended into multiple provisioning mechanisms that must all converge on the
+same toolchain.
 
 Existing:
 
-- `bootstrap.sh` - imperative bash provisioner for Ubuntu 26.04 on WSL2.
-  Working and verified. Treat it as the reference definition of "what a
-  correctly set up machine looks like".
+- `manifest.ini` - the list of what a machine needs. This is the source of
+  truth. Nothing else in the repository may name a package to install.
+- `bootstrap.sh` - imperative bash provisioner for Ubuntu 26.04, on WSL2 or on
+  a laptop. It holds how to install each kind of thing and reads which things
+  from the manifest. Its `verify` and `drift` sections define "a correctly set
+  up machine": everything listed is installed, and nothing is installed that
+  is not listed.
 
 To build:
 
-- Nix flake plus `home-manager` configuration (the intended long-term
-  replacement for `bootstrap.sh`)
 - Dockerfile and `.devcontainer/` definition
 - Ansible role
 - Possibly a Vagrant box. See "Open questions" before starting this.
+
+Not to build: a Nix flake. See "Decisions".
+
+What is Craig's alone (his identity, his own tools, his laptop's desktop
+applications) lives in a private overlay repository, not here. The README
+describes the overlay's three files. Keep this repository usable by anyone.
 
 ## Environment
 
 Primary target is **Ubuntu 26.04 LTS (Resolute Raccoon) on WSL2**, on a
 personal Windows 11 machine (`craig-pc`, user `craig`). An Arch WSL distro
 (`archlinux`) still exists and is the source system being migrated from.
+
+A personal laptop running Ubuntu 26.04 desktop is a target too. The `desktop`
+section and the `desktop-apt`, `desktop-bins` and `desktop-snap` manifest
+sections exist for it, and run nowhere else.
 
 There is also a work MacBook running corporate security agents, and a
 corporate Windows build with WSL running Oracle Linux 9 behind a CNTLM
@@ -37,67 +49,54 @@ trusted default CA bundle. `bootstrap.sh` handles this with `PROXY` and
 
 Shell is bash. Locale is `en_GB.UTF-8`.
 
-## The toolchain (canonical list)
+## The toolchain
 
-Anything you write must provision all of these. This list came from
-`pacman -Qqe` plus `brew leaves` on the Arch box.
+`manifest.ini` is the canonical list. Do not repeat it here or in the README,
+because a second copy goes stale. Anything you write must provision all of it.
 
-**From the Ubuntu archive:** build-essential, git, git-lfs, openssh-client,
-gnupg2, 7zip, zip, unzip, xz-utils, dos2unix, bind9-dnsutils, iputils-ping, net-tools,
-traceroute, htop, ncdu, tree, less, lsof, strace, jq, nano, neovim, man-db,
-manpages, podman, podman-compose, slirp4netns, fuse-overlayfs, uidmap,
-python3, graphviz, poppler-utils, pandoc, texlive (latex-base,
-latex-recommended, latex-extra, fonts-recommended, fonts-extra, xetex),
-fonts-crosextra-carlito, fonts-dejavu, fonts-liberation
+The first list came from `pacman -Qqe` plus `brew leaves` on the Arch box. By
+December 2026 the machine had some thirty tools that the script did not know
+about, which is why the list moved out of the script and `drift` exists.
 
-**From vendor apt repos:** azure-cli, powershell, gh, dotnet-sdk, pdk,
-cloudflared, trivy
+Rules the manifest cannot express:
 
 `powershell` and `azure-cli` are not optional extras. Every provisioner you
 write, including the container image and the Ansible role, must install both
-plus the PowerShell modules below. A target without `pwsh` and `az` is not
+plus the PowerShell modules. A target without `pwsh` and `az` is not
 considered provisioned.
 
-**Standalone binaries:** yq (mikefarah, *not* the Ubuntu package of the same
-name), tenv, glab, keybase, starship, uv, conftest, terraform-docs, just,
-shellcheck
+`yq` is mikefarah's, *not* the Ubuntu package of the same name.
 
-`shellcheck` is here because "shellcheck clean at `-S warning`" is a hard
+`shellcheck` is installed because "shellcheck clean at `-S warning`" is a hard
 constraint below, and a constraint you cannot check on the machine is one that
 only ever fails in CI. Its release asset is `.tar.xz`, not the `.tar.gz` that
-`tar_install` handles, which is why `bootstrap.sh` installs it longhand.
+`tar_install` handles, which is why its recipe is longhand.
 
-**Toolchain managers:** goenv, nvm, sdkman
+Brew is installed deliberately even though almost everything in its section
+duplicates another. Do not "optimise" it away without asking.
 
-**Via uv:** pre-commit
+`Az` and `Microsoft.Graph` are meta-modules that pull in dozens of sub-modules
+each, so a cold install is slow. This is expected, not a hang.
+`LibreDevOpsHelpers` is Libre DevOps's own module; if it is not resolvable
+from the public gallery, a feed needs registering with `PSGALLERY_TOKEN`
+first. The `psmodules` section runs after `repos` because it needs a Linux
+`pwsh` to exist first. It trusts PSGallery once up front, since
+`Install-Module` otherwise stops on the untrusted repository prompt in a
+non-interactive shell. A failure to install `LibreDevOpsHelpers` warns and
+continues rather than aborting, because the private feed is the expected
+reason for it.
 
-**Homebrew:** cloudflared, conftest, gh, graphviz, just, nvm, poppler,
-starship, terraform-docs, trivy. Brew is installed deliberately even
-though almost everything above duplicates it. Do not "optimise" it away
-without asking.
-
-**Python venv** at `~/.venvs/developer`, Python 3.12, containing
-ansible-core, ansible-lint, pre-commit, pyyaml, requests, azure-identity,
-azure-mgmt-resource, msgraph-sdk, pandas, rich. Activated by the `dev` shell
-function.
-
-**PowerShell modules** (user scope, from PSGallery): Az, Microsoft.Graph,
-Pester, LibreDevOpsHelpers. `Az` and `Microsoft.Graph` are meta-modules that
-pull in dozens of sub-modules each, so a cold install is slow. This is
-expected, not a hang. `LibreDevOpsHelpers` is Craig's own module; if it is
-not resolvable from the public gallery, a feed needs registering with
-`PSGALLERY_TOKEN` first.
-
-`bootstrap.sh` installs these in its `psmodules` section, which runs after
-`repos` because it needs a Linux `pwsh` to exist first. It trusts PSGallery
-once up front, since `Install-Module` otherwise stops on the untrusted
-repository prompt in a non-interactive shell. A failure to install
-`LibreDevOpsHelpers` warns and continues rather than aborting, because the
-private feed is the expected reason for it.
+`tfpolicy` comes from HashiCorp's own Homebrew tap on each machine. Its
+licence forbids passing the binary on, so it must never be baked into a
+published container image or release.
 
 Deliberately excluded: firefox (GUI), yay (Arch-only), ex-vi-compat
 (superseded by vim), gcc as a brew formula (build-essential covers it),
 yt-dlp (dropped from the toolchain).
+
+Adding a tool: one line in the manifest, under the section that installs it.
+A `[bins]` entry also needs a `bin_<name>` recipe in `bootstrap.sh`.
+`./bootstrap.sh check` fails when one is missing, and CI runs it.
 
 ## Hard constraints
 
@@ -152,6 +151,7 @@ has incompatible syntax. Always install the GitHub release binary.
 TTY bound and no graphical pinentry, so `gpg --import` fails with
 `error sending to agent: Bad secret key`, which is misleading. Fix is
 `pinentry-curses` plus `allow-loopback-pinentry` in `~/.gnupg/gpg-agent.conf`,
+which the `git` section writes where there is no desktop and no such file yet,
 and `--pinentry-mode loopback` on the import. `GPG_TTY` must be exported in
 `.bashrc` or commit signing fails.
 
@@ -217,6 +217,32 @@ three. One package per call.
 `dotnet-sdk-8.0` no longer resolve for noble; `dotnet-sdk-10.0` does. Try
 newest first and take whichever resolves, rather than pinning a version that
 will age out.
+
+**`comm` needs both inputs sorted in one locale.** `apt-mark showmanual` and
+`dpkg-query` do not sort alike under `en_GB.UTF-8`, and `comm` then reports
+packages as missing that are there. Every list goes through `LC_ALL=C sort -u`
+(the `sorted` helper) and `comm` runs under `LC_ALL=C` too.
+
+**`nvm.sh` does not survive `set -e` or `set -u`.** Sourcing it in the script's
+own shell aborts the run. Each nvm call runs in a subshell with both switched
+off. To find `node` and `npm` without nvm, `node_path` puts the newest
+`~/.nvm/versions/node/*/bin` on PATH.
+
+**A `terraform` on PATH proves nothing.** tenv installs the command, and the
+command fails until a version is installed. The `lang` section installs the
+versions in the `terraform` manifest section and sets the first as default.
+
+**apt cannot tell a choice from a base package.** `apt-mark showmanual` on a
+fresh install already holds what the installer put there. `drift` leaves out
+priority required, important and standard, and the driver records the rest in
+`~/.local/state/developer-environment` before the first run. It skips that on a
+machine an older version of the script provisioned (the managed block in
+`.bashrc` gives it away), where the same record would hide everything
+installed by hand since.
+
+**Three standalone binaries are really .deb files** (tenv, glab, keybase), so
+apt reports them as manual packages. `known apt` includes the `[bins]` names
+for that reason.
 
 ## How you are being run
 
@@ -286,16 +312,19 @@ GPG, do not make that worse; ideally flag it.
 ## Verifying your work
 
 `bootstrap.sh verify` is the acceptance test. It checks every expected
-binary resolves, the developer venv exists, the PowerShell modules are
-installed, the GPG secret key is present, and reports shadowed duplicates.
-Any new provisioner should be checkable against the same criteria. Extending
-`verify` into a standalone script that all four mechanisms can share would be
-a reasonable early move.
+binary resolves, every manifest entry is installed, the developer venv exists,
+the PowerShell modules are installed, the GPG secret key is present (when an
+overlay names one), and reports shadowed duplicates. Any new provisioner
+should be checkable against the same criteria.
 
-`verify` exits non-zero when anything is missing, so it can gate. It is the
-only section allowed to do that: the driver runs it via `|| VERIFY_RC=1` so
-its result becomes the script's exit status without aborting any section
-queued behind it. A consequence worth knowing is that a full `./bootstrap.sh`
+`bootstrap.sh drift` is the other half: it must print nothing on a machine
+this script built. Run both after any change to the manifest or to a section,
+and `bootstrap.sh check` after any change to the manifest.
+
+`verify`, `drift` and `check` exit non-zero when they find something, so they
+can gate. They are the only sections allowed to do that: the driver runs them
+via `|| REPORT_RC=1` so the result becomes the script's exit status without
+aborting any section queued behind it. A consequence worth knowing is that a full `./bootstrap.sh`
 run on a machine that is not yet complete now exits 1, which is deliberate.
 
 Smoke tests:
@@ -313,11 +342,15 @@ hypervisor available and a box would have to be driven from Windows against
 Hyper-V. Given Nix and a devcontainer both cover reproducibility, Vagrant may
 be redundant. Confirm with Craig before investing in it.
 
-**Nix scope.** `home-manager` alone (user packages and dotfiles, layered on
-Ubuntu) is a much smaller step than full NixOS-WSL, and would also work on
-the work MacBook. Establish which is wanted before writing a flake.
+## Decisions
 
-**Convergence.** Once Nix exists, `bootstrap.sh` becomes redundant for the
-personal machine but stays useful where Nix cannot be installed, which
-includes locked-down corporate builds. Plan for both to coexist rather than
-deleting the script.
+**No Nix (30 December 2026).** A flake with `home-manager` was the planned
+replacement for `bootstrap.sh`. Craig decided against it, and against NixOS on
+the laptop. The reasons: the corporate targets cannot install Nix, so it would
+be a second list to keep level with this one for the sake of one machine;
+tenv, uv, nvm, `az extension add` and `Install-Module` all fetch ordinary
+Linux binaries, which NixOS does not run without shims; and CI, the golden
+images and the Ansible roles are all Ubuntu and RHEL, so an Ubuntu laptop is
+the one that behaves like what gets shipped. What Nix would have given, a
+list that cannot go stale, is what `drift` is for. Do not reopen this without
+being asked.

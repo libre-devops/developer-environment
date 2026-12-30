@@ -37,6 +37,11 @@ jobs:
             bash -n "$f"
           done < <(git ls-files '*.sh')
 
+      # A section name nothing reads, or a standalone binary with no recipe,
+      # would otherwise show only as a tool missing from a new machine.
+      - name: Manifest check
+        run: ./bootstrap.sh check
+
       # The repository is edited from Windows and executed inside WSL. A CRLF
       # shebang makes the interpreter unresolvable, so this is a real failure
       # mode rather than a style preference.

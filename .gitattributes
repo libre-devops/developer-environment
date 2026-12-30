@@ -23,3 +23,4 @@ Dockerfile text eol=lf
 *.nix text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+*.ini text eol=lf

@@ -1,8 +1,8 @@
 # Contributing
 
 This repository provisions a development environment. Every mechanism in it,
-whether bash, Nix, a container image or an Ansible role, must converge on the
-same toolchain, which is listed in [CLAUDE.md](./CLAUDE.md).
+whether bash, a container image or an Ansible role, must converge on the same
+toolchain, which is listed in [manifest.ini](./manifest.ini).
 
 ## Ground rules
 
@@ -35,7 +35,9 @@ Check your work before opening a pull request:
 
 ```bash
 shellcheck -S warning bootstrap.sh
-./bootstrap.sh verify
+./bootstrap.sh check     # the manifest is consistent
+./bootstrap.sh verify    # nothing listed is missing
+./bootstrap.sh drift     # nothing installed is unlisted
 ```
 
 ## Documentation and comments

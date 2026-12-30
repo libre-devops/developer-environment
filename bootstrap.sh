@@ -847,12 +847,6 @@ section_lang() {
 
   local n v t p list pythons tools nodes tfs npms
 
-  # goenv
-  if [ ! -d "$HOME/.goenv" ]; then
-    git clone --depth 1 https://github.com/go-nv/goenv.git "$HOME/.goenv" \
-      || warn "goenv clone failed"
-  else skip "goenv"; fi
-
   # nvm (was via brew; use upstream installer instead)
   if [ ! -d "$HOME/.nvm" ]; then
     n="$(gh_latest nvm-sh/nvm || true)"
@@ -861,11 +855,6 @@ section_lang() {
         | PROFILE=/dev/null bash || warn "nvm install failed"
     fi
   else skip "nvm"; fi
-
-  # sdkman
-  if [ ! -d "$HOME/.sdkman" ]; then
-    fetch https://get.sdkman.io | bash || warn "sdkman install failed"
-  else skip "sdkman"; fi
 
   # Node.js through nvm. nvm.sh does not survive set -e or set -u, so each
   # call runs in a subshell without them.
@@ -1231,9 +1220,7 @@ alias grep='grep --color=auto'
 # Duplicate PATH entries are harmless, because the first match wins.
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 
-export GOENV_ROOT="$HOME/.goenv"
-export PATH="$GOENV_ROOT/bin:$PATH"
-command -v goenv >/dev/null && eval "$(goenv init -)"
+# What "go install" builds
 export PATH="$HOME/go/bin:$PATH"
 
 export PATH="$HOME/.local/bin:$PATH"
@@ -1241,9 +1228,6 @@ export PATH="$HOME/.local/bin:$PATH"
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 [ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"
-
-export SDKMAN_DIR="$HOME/.sdkman"
-[ -s "$SDKMAN_DIR/bin/sdkman-init.sh" ] && . "$SDKMAN_DIR/bin/sdkman-init.sh"
 
 # GPG needs a TTY for pinentry when signing commits
 export GPG_TTY="$(tty)"

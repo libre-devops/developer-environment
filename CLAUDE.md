@@ -242,14 +242,15 @@ installed by hand since. The same files hold what one machine keeps for
 itself and no other should get: a name added by hand is not reported there,
 and `drift` prints how many it is holding back.
 
-**A version manager on PATH is not the language.** The `lang` section clones
-goenv, and goenv holds no Go until a version is installed through it. From
-September to December 2026 a provisioned machine had no `go` at all, and
+**A version manager on PATH is not the language.** The `lang` section used to
+clone goenv, and goenv holds no Go until a version is installed through it.
+From September to December 2026 a provisioned machine had no `go` at all, and
 `verify` said nothing because `go` was not a listed command. Go is now a
 `[bins]` entry: the official archive in `~/.local/go`, linked into
 `~/.local/bin`. One recent release is enough, because the `go` command fetches
-the toolchain that a project's `go.mod` names. SDKMAN is in the same state: it
-is installed and holds no candidate.
+the toolchain that a project's `go.mod` names. SDKMAN was in the same state,
+installed and holding no candidate. Craig had both taken out on 30 December
+2026. Do not add a version manager without the version it is there to manage.
 
 **Ruby on Ubuntu comes without Bundler.** `ruby-dev` brings Ruby and `gem`,
 and no `bundle` command, which the Puppet modules' justfiles call directly.
@@ -274,8 +275,8 @@ Claude Code runs on the **Windows host**, not inside WSL, and reaches the
 Linux environment through `pwsh` invoking `wsl.exe`. This has consequences
 you must account for on every command.
 
-Invoke Linux work as a login shell so that PATH, brew, goenv, nvm and sdkman
-are all initialised:
+Invoke Linux work as a login shell so that PATH, brew and nvm are all
+initialised:
 
 ```powershell
 wsl -d Ubuntu-26.04 -- bash -lc "cd ~/src/dotfiles && <command>"

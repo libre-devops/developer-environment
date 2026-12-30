@@ -966,7 +966,10 @@ section_brew() {
     return 0
   fi
 
-  eval "$("$BREW" shellenv)"
+  # brew is called by its full path, and its shellenv is not loaded here: that
+  # would put brew first on this script's PATH, ahead of the system binaries,
+  # which is the opposite of what the shell section sets up and made verify
+  # report the wrong copy of gh, just and trivy as the one in use.
 
   # Brew builds from source when no bottle matches, which needs the proxy
   # visible to the compiler toolchain too.
@@ -981,7 +984,7 @@ section_brew() {
   local p
   mapfile -t formulae < <(manifest brew)
   for p in "${formulae[@]}"; do
-    if brew list --formula "${p##*/}" >/dev/null 2>&1; then
+    if "$BREW" list --formula "${p##*/}" >/dev/null 2>&1; then
       skip "brew: $p"
     else
       todo+=("$p")
@@ -990,19 +993,19 @@ section_brew() {
 
   if [ "${#todo[@]}" -gt 0 ]; then
     log "brew install: ${todo[*]}"
-    brew install "${todo[@]}" || warn "one or more formulae failed; re-run this section"
+    "$BREW" install "${todo[@]}" || warn "one or more formulae failed; re-run this section"
   fi
 
   mapfile -t casks < <(manifest brew-cask)
   for p in "${casks[@]}"; do
-    if brew list --cask "${p##*/}" >/dev/null 2>&1; then
+    if "$BREW" list --cask "${p##*/}" >/dev/null 2>&1; then
       skip "brew cask: $p"
     else
-      brew install --cask "$p" || warn "could not install the cask ${p}"
+      "$BREW" install --cask "$p" || warn "could not install the cask ${p}"
     fi
   done
 
-  brew cleanup --prune=all >/dev/null 2>&1 || true
+  "$BREW" cleanup --prune=all >/dev/null 2>&1 || true
 }
 
 # A pwsh resolving under /mnt is the Windows one that WSL appends to PATH.
@@ -1051,7 +1054,10 @@ section_psmodules() {
       continue
     fi
 
-    log "installing ${m} (Az and Microsoft.Graph take several minutes)"
+    case "$m" in
+      Az|Microsoft.Graph) log "installing ${m} (this one takes several minutes)" ;;
+      *)                  log "installing ${m}" ;;
+    esac
     if ! pwsh -NoProfile -NonInteractive -Command \
         "Install-Module -Name '${m}' -Scope CurrentUser -Repository PSGallery -Force -AllowClobber -ErrorAction Stop"; then
       if [ "$m" = "LibreDevOpsHelpers" ]; then

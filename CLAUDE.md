@@ -251,6 +251,13 @@ September to December 2026 a provisioned machine had no `go` at all, and
 the toolchain that a project's `go.mod` names. SDKMAN is in the same state: it
 is installed and holds no candidate.
 
+**Ruby on Ubuntu comes without Bundler.** `ruby-dev` brings Ruby and `gem`,
+and no `bundle` command, which the Puppet modules' justfiles call directly.
+`ruby-bundler` is listed for that. A lock file hides a missing header, too: a
+checkout with an old `Gemfile.lock` kept working while a fresh one failed,
+because a newer net-ssh needs the openssl gem and that needs `libssl-dev`.
+Test a build dependency in a fresh clone, with no lock and no `vendor`.
+
 **`drift` cannot see what no package manager knows.** The WSL machine had a Go
 unpacked by hand in `~/.local/go` and on no PATH, and `drift` passed. It reads
 the package managers and `~/.local/bin`, and nothing else. When a tool arrives

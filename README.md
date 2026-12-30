@@ -74,7 +74,8 @@ The two checks are opposites, and both exit non-zero when they find something,
 so either can gate.
 
 `verify` reads the manifest and names what the machine lacks: a command that
-does not resolve, a package, tool, extension or module that is not installed.
+does not resolve, a package, tool, extension or module that is not installed,
+a Python, Node.js or Terraform version that its manager does not hold.
 
 `drift` reads the machine and names what the manifest lacks: anything somebody
 installed by hand with apt, snap, Homebrew, uv, npm, `az extension add` or

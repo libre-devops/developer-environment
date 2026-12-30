@@ -252,6 +252,12 @@ the toolchain that a project's `go.mod` names. SDKMAN was in the same state,
 installed and holding no candidate. Craig had both taken out on 30 December
 2026. Do not add a version manager without the version it is there to manage.
 
+**`verify` must look inside a version manager.** For three months it checked
+that `uv`, `node` and `terraform` resolved and never which versions were
+behind them. The WSL machine lacked a listed Python for all of that time and
+passed. It now checks each `uv-pythons`, `node` and `terraform` entry where
+its manager keeps it. A new manifest section needs its own check in `verify`.
+
 **Ruby on Ubuntu comes without Bundler.** `ruby-dev` brings Ruby and `gem`,
 and no `bundle` command, which the Puppet modules' justfiles call directly.
 `ruby-bundler` is listed for that. A lock file hides a missing header, too: a

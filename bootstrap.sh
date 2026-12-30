@@ -1437,6 +1437,39 @@ section_verify() {
     fi
   done
 
+  # The versions that uv, nvm and tenv must hold. That uv, node and terraform
+  # resolve as commands says nothing about which versions are behind them, so
+  # look where each keeps them, as the lang section does before it installs.
+  local v pydir
+  pydir="$(uv python dir 2>/dev/null || true)"
+  for s in uv-pythons node terraform; do
+    want="$(manifest "$s")"
+    [ -n "$want" ] || continue
+    miss=""
+    while IFS= read -r v; do
+      case "$s" in
+        uv-pythons)
+          compgen -G "${pydir:-/nonexistent}/cpython-${v}[.-]*" >/dev/null || miss+="${v} "
+          ;;
+        node)
+          compgen -G "$HOME/.nvm/versions/node/v${v}*" >/dev/null || miss+="${v} "
+          ;;
+        terraform)
+          [ -d "$HOME/.tenv/Terraform/${v}" ] || miss+="${v} "
+          ;;
+      esac
+    done <<<"$want"
+    if [ -z "$miss" ]; then
+      printf '  \033[0;32mok\033[0m   %-14s %s listed, all present\n' \
+        "$s" "$(printf '%s\n' "$want" | wc -l)"
+    else
+      for m in $miss; do
+        printf '  \033[0;31mmiss\033[0m %-14s %s\n' "$s" "$m"
+      done
+      missing=1
+    fi
+  done
+
   if [ -x "$BREW" ]; then
     log "Binaries present in more than one place (first listed wins)"
     # PATH often names a directory twice, and /bin is /usr/bin, so count each
